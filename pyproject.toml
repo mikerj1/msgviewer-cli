@@ -1,0 +1,32 @@
+[project]
+name = "msgviewer"
+version = "0.1.0"
+description = "Interactive terminal viewer for Microsoft Outlook .msg files"
+readme = "README.md"
+authors = [
+    { name = "mikerj1", email = "" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "extract-msg>=0.55.0",
+    "html2text>=2025.4.15",
+    "textual>=8.2.4",
+]
+
+[project.scripts]
+msgviewer = "msgviewer:main"
+
+[build-system]
+requires = ["uv_build>=0.9.6,<0.10.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+    "pytest-asyncio>=1.3.0",
+    "pytest-cov>=7.1.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "strict"
+testpaths = ["tests"]
