@@ -52,7 +52,7 @@ async def test_help_screen(parsed_msg: ParsedMsg) -> None:
     app = MsgViewerApp(parsed_msg)
     async with app.run_test() as pilot:
         await pilot.pause()
-        await pilot.press("question_mark")
+        await pilot.press("f1")
         await pilot.pause()
         assert isinstance(app.screen, HelpScreen)
         await pilot.press("escape")

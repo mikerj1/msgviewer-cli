@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+import re
+
+from textual.app import ComposeResult
 from textual.containers import VerticalScroll
-from textual.widgets import Static
+from textual.message import Message
+from textual.widget import Widget
+from textual.widgets import Input, Static
 
 from ..parser import ParsedMsg
 from ..render_readable import _header_lines
@@ -73,24 +78,144 @@ class BodyView(VerticalScroll):
         self._raw = raw_text
         self._mode = initial_mode
         self._content = Static(self._current_text(), id="body-content")
+        self._search_matches: list[int] = []
+        self._search_idx: int = 0
 
     def _current_text(self) -> str:
         return self._readable if self._mode == "readable" else self._raw
+
+    def _plain_text(self) -> str:
+        return re.sub(r"\[/?[^\[\]]+\]", "", self._current_text())
 
     @property
     def mode(self) -> str:
         return self._mode
 
-    def compose(self):
+    @property
+    def has_search(self) -> bool:
+        return bool(self._search_matches)
+
+    def compose(self) -> ComposeResult:
         yield self._content
 
     def toggle_mode(self) -> None:
         self._mode = "raw" if self._mode == "readable" else "readable"
         self._content.update(self._current_text())
         self.scroll_home(animate=False)
+        self.clear_search()
 
     def scroll_to_top(self) -> None:
         self.scroll_home(animate=False)
 
     def scroll_to_bottom(self) -> None:
         self.scroll_end(animate=False)
+
+    def begin_search(self, pattern: str, direction: str = "forward") -> tuple[int, int]:
+        """Find all lines matching pattern. Returns (1-indexed current, total)."""
+        self._search_matches = []
+        self._search_idx = 0
+        if not pattern:
+            return (0, 0)
+        try:
+            regex = re.compile(pattern, re.IGNORECASE)
+        except re.error:
+            return (0, 0)
+        for i, line in enumerate(self._plain_text().splitlines()):
+            if regex.search(line):
+                self._search_matches.append(i)
+        if not self._search_matches:
+            return (0, 0)
+        self._search_idx = len(self._search_matches) - 1 if direction == "backward" else 0
+        self._scroll_to_match()
+        return (self._search_idx + 1, len(self._search_matches))
+
+    def search_next(self) -> tuple[int, int]:
+        if not self._search_matches:
+            return (0, 0)
+        self._search_idx = (self._search_idx + 1) % len(self._search_matches)
+        self._scroll_to_match()
+        return (self._search_idx + 1, len(self._search_matches))
+
+    def search_prev(self) -> tuple[int, int]:
+        if not self._search_matches:
+            return (0, 0)
+        self._search_idx = (self._search_idx - 1) % len(self._search_matches)
+        self._scroll_to_match()
+        return (self._search_idx + 1, len(self._search_matches))
+
+    def clear_search(self) -> None:
+        self._search_matches = []
+        self._search_idx = 0
+
+    def _scroll_to_match(self) -> None:
+        if not self._search_matches:
+            return
+        line = self._search_matches[self._search_idx]
+        self.scroll_to(y=line, animate=False)
+
+
+class SearchBar(Widget):
+    """Inline vi-style search bar shown at the bottom of the viewport."""
+
+    class Submitted(Message):
+        def __init__(self, pattern: str, direction: str) -> None:
+            super().__init__()
+            self.pattern = pattern
+            self.direction = direction
+
+    DEFAULT_CSS = """
+    SearchBar {
+        height: 1;
+        display: none;
+        layout: horizontal;
+        background: $surface;
+    }
+    SearchBar #search-prefix {
+        width: auto;
+        padding: 0;
+        color: $text;
+    }
+    SearchBar #search-input {
+        width: 1fr;
+        height: 1;
+        background: $surface;
+        color: $text;
+    }
+    SearchBar #search-status {
+        width: auto;
+        padding: 0 1;
+        color: $text-muted;
+    }
+    """
+
+    def __init__(self) -> None:
+        super().__init__(id="search-bar")
+        self._direction = "forward"
+
+    def compose(self) -> ComposeResult:
+        yield Static("/", id="search-prefix")
+        inp = Input(id="search-input")
+        inp.add_class("-textual-compact")
+        yield inp
+        yield Static("", id="search-status")
+
+    def activate(self, direction: str = "forward") -> None:
+        self._direction = direction
+        self.query_one("#search-prefix", Static).update(
+            "/" if direction == "forward" else "?"
+        )
+        inp = self.query_one("#search-input", Input)
+        inp.value = ""
+        self.query_one("#search-status", Static).update("")
+        self.display = True
+        inp.focus()
+
+    def deactivate(self) -> None:
+        self.display = False
+
+    def set_status(self, text: str) -> None:
+        self.query_one("#search-status", Static).update(text)
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        event.stop()
+        self.post_message(SearchBar.Submitted(event.value, self._direction))

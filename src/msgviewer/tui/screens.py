@@ -116,17 +116,22 @@ class HelpScreen(ModalScreen[None]):
 
     HELP_TEXT = """[bold]msgviewer keybindings[/bold]
 
-  [cyan]q, Esc[/cyan]       Quit
+  [cyan]q[/cyan]            Quit
+  [cyan]Esc[/cyan]          Quit / dismiss search
   [cyan]j, ↓[/cyan]         Scroll down
   [cyan]k, ↑[/cyan]         Scroll up
   [cyan]space, PgDn[/cyan]  Page down
   [cyan]b, PgUp[/cyan]      Page up
   [cyan]g[/cyan]            Top of body
   [cyan]G[/cyan]            Bottom of body
-  [cyan]r[/cyan]             Toggle raw / readable
-  [cyan]h[/cyan]             Toggle collapsed headers
-  [cyan]a[/cyan]             Attachments list
-  [cyan]?[/cyan]             This help
+  [cyan]r[/cyan]            Toggle raw / readable
+  [cyan]h[/cyan]            Toggle collapsed headers
+  [cyan]a[/cyan]            Attachments list
+  [cyan]/[/cyan]            Forward search
+  [cyan]?[/cyan]            Reverse search
+  [cyan]n[/cyan]            Next match
+  [cyan]N[/cyan]            Previous match
+  [cyan]F1[/cyan]           This help
 """
 
     def compose(self) -> ComposeResult:

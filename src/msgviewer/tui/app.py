@@ -8,7 +8,7 @@ from ..parser import ParsedMsg
 from ..render_raw import render as render_raw
 from ..render_readable import render as render_readable
 from .screens import AttachmentsScreen, HelpScreen
-from .widgets import BodyView, HeaderPanel
+from .widgets import BodyView, HeaderPanel, SearchBar
 
 
 class MsgViewerApp(App[None]):
@@ -17,8 +17,8 @@ class MsgViewerApp(App[None]):
     TITLE = "msgviewer"
 
     BINDINGS = [
-        Binding("q", "quit", "Quit"),
-        Binding("escape", "quit", "Quit", show=False),
+        Binding("q", "maybe_quit", "Quit"),
+        Binding("escape", "maybe_quit", "Quit", show=False),
         Binding("j", "scroll_down", "Down", show=False),
         Binding("k", "scroll_up", "Up", show=False),
         Binding("down", "scroll_down", "Down", show=False),
@@ -32,7 +32,11 @@ class MsgViewerApp(App[None]):
         Binding("r", "toggle_mode", "Raw/Readable"),
         Binding("h", "toggle_headers", "Headers"),
         Binding("a", "attachments", "Attachments"),
-        Binding("question_mark", "help", "Help"),
+        Binding("slash", "search_forward", "Search"),
+        Binding("question_mark", "search_backward", "?Search", show=False),
+        Binding("n", "search_next", "Next match", show=False),
+        Binding("N", "search_prev", "Prev match", show=False),
+        Binding("f1", "help", "Help"),
     ]
 
     def __init__(self, parsed: ParsedMsg, filename: str | None = None) -> None:
@@ -46,6 +50,7 @@ class MsgViewerApp(App[None]):
         yield Header(show_clock=False)
         yield HeaderPanel(self._parsed)
         yield BodyView(self._readable_text, self._raw_text, initial_mode="readable")
+        yield SearchBar()
         yield Footer()
 
     def on_mount(self) -> None:
@@ -57,6 +62,17 @@ class MsgViewerApp(App[None]):
 
     def _headers(self) -> HeaderPanel:
         return self.query_one(HeaderPanel)
+
+    def _search_bar(self) -> SearchBar:
+        return self.query_one(SearchBar)
+
+    def action_maybe_quit(self) -> None:
+        sb = self._search_bar()
+        if sb.display:
+            sb.deactivate()
+            self._body().clear_search()
+        else:
+            self.exit()
 
     def action_scroll_down(self) -> None:
         self._body().scroll_down(animate=False)
@@ -87,3 +103,32 @@ class MsgViewerApp(App[None]):
 
     def action_help(self) -> None:
         self.push_screen(HelpScreen())
+
+    def action_search_forward(self) -> None:
+        self._search_bar().activate("forward")
+
+    def action_search_backward(self) -> None:
+        self._search_bar().activate("backward")
+
+    def on_search_bar_submitted(self, event: SearchBar.Submitted) -> None:
+        body = self._body()
+        idx, total = body.begin_search(event.pattern, event.direction)
+        sb = self._search_bar()
+        if total == 0:
+            sb.set_status("[red]no matches[/red]")
+        else:
+            sb.set_status(f"[dim]{idx}/{total}[/dim]")
+
+    def action_search_next(self) -> None:
+        body = self._body()
+        if not body.has_search:
+            return
+        idx, total = body.search_next()
+        self._search_bar().set_status(f"[dim]{idx}/{total}[/dim]")
+
+    def action_search_prev(self) -> None:
+        body = self._body()
+        if not body.has_search:
+            return
+        idx, total = body.search_prev()
+        self._search_bar().set_status(f"[dim]{idx}/{total}[/dim]")
